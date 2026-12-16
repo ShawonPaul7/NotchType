@@ -187,7 +187,7 @@ class NotchWindow(QWidget):
 
         # Collapsed pill row
         pill_row = QHBoxLayout()
-        pill_row.setContentsMargins(12, 8, 12, 4)
+        pill_row.setContentsMargins(12, 8, 10, 8)
         pill_row.setSpacing(8)
 
         self._gear_btn = IconButton("gear", parent=self._body, tooltip="Settings")
@@ -231,16 +231,9 @@ class NotchWindow(QWidget):
         self._plugin_drawer.setVisible(False)
         body_layout.addWidget(self._plugin_drawer)
 
-        # Bottom-right signature credit
-        credit_row = QHBoxLayout()
-        credit_row.setContentsMargins(14, 0, 14, 6)
-        credit_row.setSpacing(0)
-        credit_row.addStretch(1)
+        # Bottom-right signature credit (hidden when blank)
         self._credit_lbl = QLabel("", self._body)
-        self._credit_lbl.setFont(mono_font(9, bold=False, spacing=0.5))
-        self._credit_lbl.setStyleSheet(f"color: {MUTED}; background: transparent;")
-        credit_row.addWidget(self._credit_lbl)
-        body_layout.addLayout(credit_row)
+        self._credit_lbl.setVisible(False)
 
         outer.addWidget(self._body)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -419,9 +412,24 @@ class NotchWindow(QWidget):
         self.setFixedSize(_NOTCH_COLLAPSED_W, _NOTCH_COLLAPSED_H)
         self.update()
 
+    def _input_width_for(self, target_w: int) -> int:
+        # outer(4) + pill_row margins(22) + gear(28) + type(96) + braces(28) + min(28) + 4 gaps(32) = 238
+        reserved = 238
+        if not self._status_pill.isHidden():
+            # status pill(132) + extra gap(8)
+            reserved += 140
+        return max(180, target_w - reserved)
+
+    def _set_status_pill(self, text: str, *, tone: str = "idle", visible: bool = True) -> None:
+        was_hidden = self._status_pill.isHidden()
+        self._status_pill.set_state(text, tone=tone)
+        self._status_pill.setVisible(visible)
+        if was_hidden != self._status_pill.isHidden():
+            self._sync_layout_size()
+
     def _compute_expanded_size(self) -> QSize:
         target_w = _DRAWER_WIDTH if self._active_drawer else _MIN_PILL_WIDTH
-        input_w = max(180, target_w - 384)
+        input_w = self._input_width_for(target_w)
         input_h = self._input.natural_height()
         self._input.setFixedSize(input_w, input_h)
 
@@ -590,8 +598,7 @@ class NotchWindow(QWidget):
 
         target_w = _DRAWER_WIDTH if self._active_drawer else _MIN_PILL_WIDTH
         # Size the inline NotchInput cleanly to fill the remaining pill width
-        # Fixed controls: gear(28) + type(96) + braces(28) + pill(132) + min(28) + margins(24) + gaps(40) = 376
-        input_w = max(180, target_w - 384)
+        input_w = self._input_width_for(target_w)
         input_h = self._input.natural_height()
         self._input.setFixedSize(input_w, input_h)
 
@@ -693,8 +700,7 @@ class NotchWindow(QWidget):
 
         self._countdown_left = delay
         self._type_btn.set_mode("countdown", f"{self._countdown_left}..")
-        self._status_pill.set_state(f"STARTING · {self._countdown_left}s", tone="armed")
-        self._status_pill.setVisible(True)
+        self._set_status_pill(f"STARTING · {self._countdown_left}s", tone="armed", visible=True)
         self._countdown_timer.start()
 
     def _on_countdown_tick(self) -> None:
@@ -704,8 +710,7 @@ class NotchWindow(QWidget):
             self._launch_worker()
             return
         self._type_btn.set_mode("countdown", f"{self._countdown_left}..")
-        self._status_pill.set_state(f"STARTING · {self._countdown_left}s", tone="armed")
-        self._status_pill.setVisible(True)
+        self._set_status_pill(f"STARTING · {self._countdown_left}s", tone="armed", visible=True)
 
     def _launch_worker(self) -> None:
         clipboard_text = ""
@@ -748,14 +753,14 @@ class NotchWindow(QWidget):
             self._worker.request_stop()
 
     def _update_typing_status(self) -> None:
-        self._status_pill.setVisible(True)
         if self._settings.speed_ramp_enabled:
-            self._status_pill.set_state(
+            self._set_status_pill(
                 f"TYPING · {self._live_percent}% · {self._live_wpm} WPM",
                 tone="typing",
+                visible=True,
             )
         else:
-            self._status_pill.set_state(f"TYPING · {self._live_percent}%", tone="typing")
+            self._set_status_pill(f"TYPING · {self._live_percent}%", tone="typing", visible=True)
 
     def _on_progress(self, percent: int) -> None:
         if self._worker is not None and self._worker.isRunning():
@@ -793,14 +798,12 @@ class NotchWindow(QWidget):
         self._input.set_busy(False)
         self._settings_drawer.set_controls_enabled(True)
         self._type_btn.set_mode("ready")
-        self._status_pill.set_state(text, tone=tone)
-        self._status_pill.setVisible(True)
+        self._set_status_pill(text, tone=tone, visible=True)
         self._status_reset_timer.start()
 
     def _reset_idle_pill(self) -> None:
         if not self._is_busy():
-            self._status_pill.set_state("", tone="idle")
-            self._status_pill.setVisible(False)
+            self._set_status_pill("", tone="idle", visible=False)
 
     def _on_escape(self) -> None:
         if self._is_busy():
