@@ -35,7 +35,3 @@ python main.py
 
 - **Windows:** Run `build_windows.bat` (outputs `dist/NotchType.exe`)
 - **macOS:** Run `./build_macos.sh` (outputs `dist/NotchType.app`)
-
----
-
-Made by Shawon Paul

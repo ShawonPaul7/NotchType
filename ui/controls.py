@@ -368,7 +368,7 @@ class StatusPill(QWidget):
 
     TONES = ("idle", "armed", "typing", "done", "error")
 
-    def __init__(self, text: str = "UNLIMITED · ∞", parent: QWidget | None = None) -> None:
+    def __init__(self, text: str = "", parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._text = text
         self._tone = "idle"

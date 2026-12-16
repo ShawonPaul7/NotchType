@@ -194,7 +194,8 @@ class NotchWindow(QWidget):
         self._input = NotchInput(self._body)
         self._type_btn = TypeButton(self._body)
         self._braces_btn = IconButton("braces", parent=self._body, tooltip="Python Plugins")
-        self._status_pill = StatusPill("UNLIMITED · ∞", self._body)
+        self._status_pill = StatusPill("", self._body)
+        self._status_pill.setVisible(False)
         self._min_btn = IconButton(
             "minimize", parent=self._body, tooltip="Collapse to floating notch"
         )
@@ -235,7 +236,7 @@ class NotchWindow(QWidget):
         credit_row.setContentsMargins(14, 0, 14, 6)
         credit_row.setSpacing(0)
         credit_row.addStretch(1)
-        self._credit_lbl = QLabel("Made by Shawon Paul", self._body)
+        self._credit_lbl = QLabel("", self._body)
         self._credit_lbl.setFont(mono_font(9, bold=False, spacing=0.5))
         self._credit_lbl.setStyleSheet(f"color: {MUTED}; background: transparent;")
         credit_row.addWidget(self._credit_lbl)
@@ -693,6 +694,7 @@ class NotchWindow(QWidget):
         self._countdown_left = delay
         self._type_btn.set_mode("countdown", f"{self._countdown_left}..")
         self._status_pill.set_state(f"STARTING · {self._countdown_left}s", tone="armed")
+        self._status_pill.setVisible(True)
         self._countdown_timer.start()
 
     def _on_countdown_tick(self) -> None:
@@ -703,6 +705,7 @@ class NotchWindow(QWidget):
             return
         self._type_btn.set_mode("countdown", f"{self._countdown_left}..")
         self._status_pill.set_state(f"STARTING · {self._countdown_left}s", tone="armed")
+        self._status_pill.setVisible(True)
 
     def _launch_worker(self) -> None:
         clipboard_text = ""
@@ -745,6 +748,7 @@ class NotchWindow(QWidget):
             self._worker.request_stop()
 
     def _update_typing_status(self) -> None:
+        self._status_pill.setVisible(True)
         if self._settings.speed_ramp_enabled:
             self._status_pill.set_state(
                 f"TYPING · {self._live_percent}% · {self._live_wpm} WPM",
@@ -790,11 +794,13 @@ class NotchWindow(QWidget):
         self._settings_drawer.set_controls_enabled(True)
         self._type_btn.set_mode("ready")
         self._status_pill.set_state(text, tone=tone)
+        self._status_pill.setVisible(True)
         self._status_reset_timer.start()
 
     def _reset_idle_pill(self) -> None:
         if not self._is_busy():
-            self._status_pill.set_state("UNLIMITED · ∞", tone="idle")
+            self._status_pill.set_state("", tone="idle")
+            self._status_pill.setVisible(False)
 
     def _on_escape(self) -> None:
         if self._is_busy():
