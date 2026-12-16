@@ -1,0 +1,41 @@
+# NotchType
+
+A floating, always-on-top notch auto-typer for **Windows** and **macOS** with realistic human typing rhythm, customizable notch colors, hover-to-open animations, and a built-in Python plugin system.
+
+## Features
+
+- **Floating Top-Center Notch** — Rests as a sleek blank pill at the top center of your screen and smoothly expands when hovered.
+- **Customizable Notch Color** — Defaults to obsidian black (`#0A0A0C`) with preset swatches and a full custom color picker.
+- **Humanized & High-Speed Typing** — Adjustable WPM, typo/error rate, realistic punctuation pauses, and start delay, plus presets (`Human`, `Robot`, `Turbo`).
+- **Global Hotkeys** — Press `F8` to start typing into any focused window and `Esc` to stop immediately.
+- **Python Plugin System** — Includes built-in plugins (*Smart IDE Code Typer*, *Dynamic Variables*, *Natural Essay Rhythm*) and an in-app editor for custom plugins.
+
+## Download & Install (Windows & macOS)
+
+Download the latest release from the **[Releases](https://github.com/ShawonPaul7/NotchType/releases)** page:
+
+- **Windows:** Download `NotchType-Windows.exe` and double-click to run (no installer required).
+- **macOS:** Download `NotchType-macOS.dmg`, open it, and drag **NotchType** into **Applications**.
+  - On first launch, macOS requires **Accessibility** and **Input Monitoring** permissions (*System Settings → Privacy & Security*) so global hotkeys and typing work across apps.
+
+## Run from Source
+
+```bash
+python -m venv .venv
+# Windows
+.venv\Scripts\activate
+# macOS / Linux
+source .venv/bin/activate
+
+pip install -r requirements.txt
+python main.py
+```
+
+## Build Locally
+
+- **Windows:** Run `build_windows.bat` (outputs `dist/NotchType.exe`)
+- **macOS:** Run `./build_macos.sh` (outputs `dist/NotchType.app`)
+
+---
+
+Made by Shawon Paul
