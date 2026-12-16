@@ -19,6 +19,14 @@ from ui.theme import APP_QSS, app_icon, tray_icon
 
 
 def main() -> int:
+    if sys.platform.startswith("win"):
+        try:
+            import ctypes
+
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("NotchType.App")
+        except Exception:
+            pass
+
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
     )
@@ -27,7 +35,8 @@ def main() -> int:
     app.setApplicationVersion(APP_VERSION)
     app.setOrganizationName(ORG_NAME)
     app.setQuitOnLastWindowClosed(False)
-    app.setWindowIcon(app_icon())
+    icon = app_icon()
+    app.setWindowIcon(icon)
     app.setStyleSheet(APP_QSS)
 
     guard = SingleInstance(parent=app)
@@ -49,6 +58,7 @@ def main() -> int:
         plugin_manager=plugin_manager,
         hotkey_listener=hotkeys,
     )
+    window.setWindowIcon(icon)
 
     guard.activationRequested.connect(window.restore_from_tray)
     window.quitRequested.connect(app.quit)

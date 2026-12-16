@@ -213,8 +213,23 @@ def draw_logo(painter: QPainter, rect: QRectF, *, border: float | None = None) -
 
 @lru_cache(maxsize=1)
 def app_icon() -> QIcon:
-    """Multi-resolution application / window icon painted at runtime."""
+    """Multi-resolution application / window icon loaded from NotchType.png."""
+    from core.paths import resource_path
+
     icon = QIcon()
+    png_path = resource_path("NotchType.png")
+    source = QPixmap(str(png_path)) if png_path.exists() else QPixmap()
+    if not source.isNull():
+        for size in (16, 20, 24, 32, 48, 64, 128, 256):
+            scaled = source.scaled(
+                size,
+                size,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            icon.addPixmap(scaled)
+        return icon
+
     for size in (16, 20, 24, 32, 48, 64, 128, 256):
         pm = QPixmap(size, size)
         pm.fill(Qt.GlobalColor.transparent)

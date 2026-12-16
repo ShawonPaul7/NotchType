@@ -39,6 +39,18 @@ def project_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def resource_path(relative: str) -> Path:
+    """Return the path to a bundled asset in both dev and PyInstaller builds."""
+    if is_frozen():
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            candidate = Path(meipass) / relative
+            if candidate.exists():
+                return candidate
+        return Path(sys.executable).resolve().parent / relative
+    return project_root() / relative
+
+
 def _ensure_writable_dir(path: Path) -> bool:
     """Create *path* if needed and prove we can write a file into it."""
     try:
