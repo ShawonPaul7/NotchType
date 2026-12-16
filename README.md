@@ -35,3 +35,11 @@ python main.py
 
 - **Windows:** Run `build_windows.bat` (outputs `dist/NotchType.exe`)
 - **macOS:** Run `./build_macos.sh` (outputs `dist/NotchType.app`)
+
+## Disclaimer
+
+NotchType is provided **"as is"** with no warranties of any kind. The owner and contributors are **not responsible or liable** for anything you do with this application, any modifications you make to it, any custom or third-party plugins you add or run, or any damages, losses, or consequences arising from its use. See [DISCLAIMER.md](DISCLAIMER.md) for full details.
+
+## License
+
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
