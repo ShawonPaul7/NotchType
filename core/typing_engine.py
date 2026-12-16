@@ -13,16 +13,24 @@ from __future__ import annotations
 import datetime
 import random
 import threading
+import time
 from typing import Callable
 
 from PySide6.QtCore import QThread, Signal
 
 from .config import (
     DEFAULT_ERROR_RATE,
+    DEFAULT_SPEED_RAMP_ENABLED,
+    DEFAULT_SPEED_RAMP_INTERVAL,
+    DEFAULT_SPEED_RAMP_WPM,
     DEFAULT_SPEED_WPM,
     MAX_ERROR_RATE,
+    MAX_SPEED_RAMP_INTERVAL,
+    MAX_SPEED_RAMP_WPM,
     MAX_SPEED_WPM,
     MIN_ERROR_RATE,
+    MIN_SPEED_RAMP_INTERVAL,
+    MIN_SPEED_RAMP_WPM,
     MIN_SPEED_WPM,
     PLUGIN_API_VERSION,
 )
@@ -121,10 +129,18 @@ def typo_replacement(char: str, rng: random.Random) -> str:
     return replacement
 
 
+def next_ramp_delay(interval_sec: int, rng: random.Random) -> float:
+    """Return a randomized delay in seconds before the next WPM boost."""
+    ceiling = float(max(1, int(interval_sec)))
+    floor = max(1.0, ceiling * 0.5)
+    return rng.uniform(floor, ceiling)
+
+
 class TypingWorker(QThread):
     """Types ``text`` into whatever window currently has keyboard focus."""
 
     progressChanged = Signal(int)  # 0..100
+    wpmChanged = Signal(int)  # current live WPM when auto-boost increases speed
     pluginFailed = Signal(list)  # list[str] of non-fatal plugin error messages
     dispatchFailed = Signal(str)  # fatal OS input error
     runFinished = Signal(bool, int, int)  # completed, chars_typed, total_chars
@@ -136,6 +152,9 @@ class TypingWorker(QThread):
         wpm: int = DEFAULT_SPEED_WPM,
         error_rate: int = DEFAULT_ERROR_RATE,
         realism: bool = True,
+        speed_ramp_enabled: bool = DEFAULT_SPEED_RAMP_ENABLED,
+        speed_ramp_wpm: int = DEFAULT_SPEED_RAMP_WPM,
+        speed_ramp_interval_sec: int = DEFAULT_SPEED_RAMP_INTERVAL,
         plugins: list[ActivePlugin] | None = None,
         clipboard: str = "",
         seed: int | None = None,
@@ -148,6 +167,14 @@ class TypingWorker(QThread):
         self.wpm = max(MIN_SPEED_WPM, min(MAX_SPEED_WPM, int(wpm)))
         self.error_rate = max(MIN_ERROR_RATE, min(MAX_ERROR_RATE, int(error_rate)))
         self.realism = bool(realism)
+        self.speed_ramp_enabled = bool(speed_ramp_enabled)
+        self.speed_ramp_wpm = max(
+            MIN_SPEED_RAMP_WPM, min(MAX_SPEED_RAMP_WPM, int(speed_ramp_wpm))
+        )
+        self.speed_ramp_interval_sec = max(
+            MIN_SPEED_RAMP_INTERVAL,
+            min(MAX_SPEED_RAMP_INTERVAL, int(speed_ramp_interval_sec)),
+        )
         self.plugins = list(plugins or [])
         self.clipboard = clipboard or ""
         self.seed = seed
@@ -286,9 +313,13 @@ class TypingWorker(QThread):
             self.runFinished.emit(False, 0, total)
             return
 
-        base = estimate_base_delay(self.wpm)
+        current_wpm = self.wpm
+        base = estimate_base_delay(current_wpm)
         rng = self._rng
         error_probability = max(0, min(MAX_ERROR_RATE, self.error_rate)) / 100.0
+        next_boost_at: float | None = None
+        if self.speed_ramp_enabled and current_wpm < MAX_SPEED_WPM:
+            next_boost_at = time.monotonic() + next_ramp_delay(self.speed_ramp_interval_sec, rng)
 
         i = 0
         typed = 0
@@ -296,6 +327,19 @@ class TypingWorker(QThread):
             while i < total:
                 if self._stop.is_set():
                     break
+                if next_boost_at is not None and time.monotonic() >= next_boost_at:
+                    new_wpm = min(MAX_SPEED_WPM, current_wpm + self.speed_ramp_wpm)
+                    if new_wpm != current_wpm:
+                        current_wpm = new_wpm
+                        base = estimate_base_delay(current_wpm)
+                        context["wpm"] = current_wpm
+                        self.wpmChanged.emit(current_wpm)
+                    if current_wpm < MAX_SPEED_WPM:
+                        next_boost_at = time.monotonic() + next_ramp_delay(
+                            self.speed_ramp_interval_sec, rng
+                        )
+                    else:
+                        next_boost_at = None
                 char = text[i]
                 delay = self._compute_delay(char, i, text, pipeline, context, base)
                 if not self._wait(delay):

@@ -9,12 +9,19 @@ from PySide6.QtCore import QSettings
 
 from .config import (
     DEFAULT_ERROR_RATE,
+    DEFAULT_SPEED_RAMP_ENABLED,
+    DEFAULT_SPEED_RAMP_INTERVAL,
+    DEFAULT_SPEED_RAMP_WPM,
     DEFAULT_SPEED_WPM,
     DEFAULT_START_DELAY,
     MAX_ERROR_RATE,
+    MAX_SPEED_RAMP_INTERVAL,
+    MAX_SPEED_RAMP_WPM,
     MAX_SPEED_WPM,
     MAX_START_DELAY,
     MIN_ERROR_RATE,
+    MIN_SPEED_RAMP_INTERVAL,
+    MIN_SPEED_RAMP_WPM,
     MIN_SPEED_WPM,
     MIN_START_DELAY,
 )
@@ -31,6 +38,9 @@ class Settings:
     code: bool = True
     start_delay: float = DEFAULT_START_DELAY
     notch_color: str = DEFAULT_NOTCH_COLOR
+    speed_ramp_enabled: bool = DEFAULT_SPEED_RAMP_ENABLED
+    speed_ramp_wpm: int = DEFAULT_SPEED_RAMP_WPM
+    speed_ramp_interval_sec: int = DEFAULT_SPEED_RAMP_INTERVAL
 
 
 def _clean_hex_color(value, fallback: str = DEFAULT_NOTCH_COLOR) -> str:
@@ -97,6 +107,22 @@ class SettingsStore:
                 qs.value("style/notch_color", DEFAULT_NOTCH_COLOR),
                 DEFAULT_NOTCH_COLOR,
             ),
+            speed_ramp_enabled=_as_bool(
+                qs.value("typing/speed_ramp_enabled", DEFAULT_SPEED_RAMP_ENABLED),
+                DEFAULT_SPEED_RAMP_ENABLED,
+            ),
+            speed_ramp_wpm=_clamp(
+                qs.value("typing/speed_ramp_wpm", DEFAULT_SPEED_RAMP_WPM),
+                MIN_SPEED_RAMP_WPM,
+                MAX_SPEED_RAMP_WPM,
+                DEFAULT_SPEED_RAMP_WPM,
+            ),
+            speed_ramp_interval_sec=_clamp(
+                qs.value("typing/speed_ramp_interval_sec", DEFAULT_SPEED_RAMP_INTERVAL),
+                MIN_SPEED_RAMP_INTERVAL,
+                MAX_SPEED_RAMP_INTERVAL,
+                DEFAULT_SPEED_RAMP_INTERVAL,
+            ),
         )
 
     def save(self, settings: Settings) -> None:
@@ -108,4 +134,7 @@ class SettingsStore:
         qs.setValue("style/code", bool(settings.code))
         qs.setValue("typing/start_delay", float(settings.start_delay))
         qs.setValue("style/notch_color", _clean_hex_color(settings.notch_color))
+        qs.setValue("typing/speed_ramp_enabled", bool(settings.speed_ramp_enabled))
+        qs.setValue("typing/speed_ramp_wpm", int(settings.speed_ramp_wpm))
+        qs.setValue("typing/speed_ramp_interval_sec", int(settings.speed_ramp_interval_sec))
         qs.sync()

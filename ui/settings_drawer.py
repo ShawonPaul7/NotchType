@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -16,9 +17,13 @@ from PySide6.QtWidgets import (
 from core.config import (
     APP_VERSION,
     MAX_ERROR_RATE,
+    MAX_SPEED_RAMP_INTERVAL,
+    MAX_SPEED_RAMP_WPM,
     MAX_SPEED_WPM,
     MAX_START_DELAY,
     MIN_ERROR_RATE,
+    MIN_SPEED_RAMP_INTERVAL,
+    MIN_SPEED_RAMP_WPM,
     MIN_SPEED_WPM,
     MIN_START_DELAY,
     PRESETS,
@@ -167,6 +172,9 @@ class SettingsDrawer(QWidget):
             code=settings.code,
             start_delay=settings.start_delay,
             notch_color=settings.notch_color,
+            speed_ramp_enabled=settings.speed_ramp_enabled,
+            speed_ramp_wpm=settings.speed_ramp_wpm,
+            speed_ramp_interval_sec=settings.speed_ramp_interval_sec,
         )
         self._syncing = False
         self._build_ui()
@@ -191,6 +199,62 @@ class SettingsDrawer(QWidget):
         )
         self._error_readout = self._value_label(f"{self._settings.error_rate}%")
         root.addLayout(self._slider_row("ERRORS", self._error_slider, self._error_readout))
+
+        self._ramp_check = SquareCheck(
+            self,
+            tooltip="Automatically increase WPM at random intervals while typing",
+        )
+        root.addLayout(
+            self._check_row("AUTO BOOST", self._ramp_check, "Randomly speed up over time")
+        )
+
+        self._ramp_body = QWidget(self)
+        ramp_layout = QVBoxLayout(self._ramp_body)
+        ramp_layout.setContentsMargins(0, 2, 0, 2)
+        ramp_layout.setSpacing(8)
+
+        self._ramp_wpm_slider = RetroSlider(
+            MIN_SPEED_RAMP_WPM,
+            MAX_SPEED_RAMP_WPM,
+            self._settings.speed_ramp_wpm,
+            step=1,
+            parent=self._ramp_body,
+        )
+        self._ramp_wpm_readout = self._value_label(f"+{self._settings.speed_ramp_wpm} wpm")
+        ramp_layout.addLayout(
+            self._slider_row("BOOST BY", self._ramp_wpm_slider, self._ramp_wpm_readout)
+        )
+
+        interval_row = QHBoxLayout()
+        interval_row.setSpacing(12)
+        interval_lbl = field_label("EVERY (SEC)", self._ramp_body)
+        interval_lbl.setFixedWidth(96)
+        self._ramp_interval_spin = QSpinBox(self._ramp_body)
+        self._ramp_interval_spin.setRange(MIN_SPEED_RAMP_INTERVAL, MAX_SPEED_RAMP_INTERVAL)
+        self._ramp_interval_spin.setSingleStep(5)
+        self._ramp_interval_spin.setSuffix(" s")
+        self._ramp_interval_spin.setValue(self._settings.speed_ramp_interval_sec)
+        self._ramp_interval_spin.setFont(mono_font(10.5, bold=True, spacing=0.5))
+        self._ramp_interval_spin.setFixedWidth(92)
+        self._ramp_interval_spin.setFixedHeight(26)
+        self._ramp_interval_spin.setToolTip(
+            "Maximum seconds between random speed boosts (e.g. 40 or 60)"
+        )
+        self._ramp_interval_spin.setStyleSheet(
+            f"QSpinBox {{ background: {PAPER}; color: {INK}; border: 1px solid {BORDER}; "
+            f"border-radius: 5px; padding: 0 6px; }}"
+            f"QSpinBox:focus {{ border-color: {TERRACOTTA}; }}"
+        )
+        interval_hint = serif_label(
+            "random trigger up to this time", pixel=13, italic=True, color=MUTED, parent=self._ramp_body
+        )
+        interval_row.addWidget(interval_lbl)
+        interval_row.addWidget(self._ramp_interval_spin)
+        interval_row.addWidget(interval_hint, 1)
+        ramp_layout.addLayout(interval_row)
+
+        self._ramp_body.setVisible(self._settings.speed_ramp_enabled)
+        root.addWidget(self._ramp_body)
 
         root.addWidget(Rule(self))
 
@@ -311,6 +375,9 @@ class SettingsDrawer(QWidget):
         # -- Signals ----------------------------------------------------------
         self._speed_slider.valueChanged.connect(self._on_speed_changed)
         self._error_slider.valueChanged.connect(self._on_error_changed)
+        self._ramp_check.toggled.connect(self._on_ramp_toggled)
+        self._ramp_wpm_slider.valueChanged.connect(self._on_ramp_wpm_changed)
+        self._ramp_interval_spin.valueChanged.connect(self._on_ramp_interval_changed)
         self._realism_check.toggled.connect(self._on_realism_toggled)
         self._code_check.toggled.connect(self._on_code_toggled)
         self._adv_header.toggled.connect(self._on_advanced_toggled)
@@ -357,6 +424,9 @@ class SettingsDrawer(QWidget):
             code=self._settings.code,
             start_delay=self._settings.start_delay,
             notch_color=self._settings.notch_color,
+            speed_ramp_enabled=self._settings.speed_ramp_enabled,
+            speed_ramp_wpm=self._settings.speed_ramp_wpm,
+            speed_ramp_interval_sec=self._settings.speed_ramp_interval_sec,
         )
 
     def apply_settings(self, settings: Settings) -> None:
@@ -369,11 +439,19 @@ class SettingsDrawer(QWidget):
                 code=settings.code,
                 start_delay=settings.start_delay,
                 notch_color=settings.notch_color,
+                speed_ramp_enabled=settings.speed_ramp_enabled,
+                speed_ramp_wpm=settings.speed_ramp_wpm,
+                speed_ramp_interval_sec=settings.speed_ramp_interval_sec,
             )
             self._speed_slider.setValue(self._settings.wpm)
             self._speed_readout.setText(f"{self._settings.wpm} wpm")
             self._error_slider.setValue(self._settings.error_rate)
             self._error_readout.setText(f"{self._settings.error_rate}%")
+            self._ramp_check.setChecked(self._settings.speed_ramp_enabled)
+            self._ramp_body.setVisible(self._settings.speed_ramp_enabled)
+            self._ramp_wpm_slider.setValue(self._settings.speed_ramp_wpm)
+            self._ramp_wpm_readout.setText(f"+{self._settings.speed_ramp_wpm} wpm")
+            self._ramp_interval_spin.setValue(self._settings.speed_ramp_interval_sec)
             self._realism_check.setChecked(self._settings.realism)
             self._code_check.setChecked(self._settings.code)
             delay_int = int(round(self._settings.start_delay))
@@ -401,6 +479,9 @@ class SettingsDrawer(QWidget):
         for widget in (
             self._speed_slider,
             self._error_slider,
+            self._ramp_check,
+            self._ramp_wpm_slider,
+            self._ramp_interval_spin,
             self._realism_check,
             self._code_check,
             self._mode_seg,
@@ -436,6 +517,24 @@ class SettingsDrawer(QWidget):
         self._error_readout.setText(f"{value}%")
         if not self._syncing:
             self._sync_mode_segment()
+            self._emit_settings()
+
+    def _on_ramp_toggled(self, checked: bool) -> None:
+        self._settings.speed_ramp_enabled = bool(checked)
+        self._ramp_body.setVisible(bool(checked))
+        if not self._syncing:
+            self.sizeChanged.emit()
+            self._emit_settings()
+
+    def _on_ramp_wpm_changed(self, value: int) -> None:
+        self._settings.speed_ramp_wpm = int(value)
+        self._ramp_wpm_readout.setText(f"+{value} wpm")
+        if not self._syncing:
+            self._emit_settings()
+
+    def _on_ramp_interval_changed(self, value: int) -> None:
+        self._settings.speed_ramp_interval_sec = int(value)
+        if not self._syncing:
             self._emit_settings()
 
     def _on_realism_toggled(self, checked: bool) -> None:

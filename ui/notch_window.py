@@ -118,6 +118,8 @@ class NotchWindow(QWidget):
         self._anim_to_size = QSize(_MIN_PILL_WIDTH, 88)
         self._countdown_left = 0
         self._worker: TypingWorker | None = None
+        self._live_wpm = self._settings.wpm
+        self._live_percent = 0
         self._dispatch_error = False
         self._warning_action = ""
         self._drag_offset: QPoint | None = None
@@ -708,19 +710,25 @@ class NotchWindow(QWidget):
         if cb is not None:
             clipboard_text = cb.text() or ""
 
+        self._live_wpm = self._settings.wpm
+        self._live_percent = 0
         self._type_btn.set_mode("stop")
-        self._status_pill.set_state("TYPING · 0%", tone="typing")
+        self._update_typing_status()
 
         worker = TypingWorker(
             self._input.toPlainText(),
             wpm=self._settings.wpm,
             error_rate=self._settings.error_rate,
             realism=self._settings.realism,
+            speed_ramp_enabled=self._settings.speed_ramp_enabled,
+            speed_ramp_wpm=self._settings.speed_ramp_wpm,
+            speed_ramp_interval_sec=self._settings.speed_ramp_interval_sec,
             plugins=self._plugins.snapshot(),
             clipboard=clipboard_text,
             parent=self,
         )
         worker.progressChanged.connect(self._on_progress)
+        worker.wpmChanged.connect(self._on_wpm_changed)
         worker.pluginFailed.connect(self._on_plugin_failed)
         worker.dispatchFailed.connect(self._on_dispatch_failed)
         worker.runFinished.connect(self._on_run_finished)
@@ -736,9 +744,24 @@ class NotchWindow(QWidget):
         if self._worker is not None and self._worker.isRunning():
             self._worker.request_stop()
 
+    def _update_typing_status(self) -> None:
+        if self._settings.speed_ramp_enabled:
+            self._status_pill.set_state(
+                f"TYPING · {self._live_percent}% · {self._live_wpm} WPM",
+                tone="typing",
+            )
+        else:
+            self._status_pill.set_state(f"TYPING · {self._live_percent}%", tone="typing")
+
     def _on_progress(self, percent: int) -> None:
         if self._worker is not None and self._worker.isRunning():
-            self._status_pill.set_state(f"TYPING · {percent}%", tone="typing")
+            self._live_percent = percent
+            self._update_typing_status()
+
+    def _on_wpm_changed(self, wpm: int) -> None:
+        if self._worker is not None and self._worker.isRunning():
+            self._live_wpm = wpm
+            self._update_typing_status()
 
     def _on_plugin_failed(self, errors: list[str]) -> None:
         if errors:
